@@ -1,0 +1,188 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Portaria - SENAI</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+    <header>
+        <img src="logo_senai.png" alt="SENAI">
+    </header>
+
+    <main>
+
+        <h1>Validação de entrada</h1>
+
+        <button id="btnCamera" onclick="ativarCamera()">
+            Ativar câmera
+        </button>
+
+        <div id="reader" style="width: 100%; margin-top: 20px;"></div>
+
+        <p id="mensagem"></p>
+
+        <section id="resultado" hidden>
+
+            <h2>Autorização encontrada</h2>
+
+            <p><strong>Aluno:</strong> <span id="aluno"></span></p>
+            <p><strong>Curso:</strong> <span id="curso"></span></p>
+            <p><strong>Instrutor:</strong> <span id="instrutor"></span></p>
+            <p><strong>Motivo:</strong> <span id="motivo"></span></p>
+            <p><strong>Data:</strong> <span id="data"></span></p>
+
+            <h3>✔ Entrada autorizada</h3>
+
+        </section>
+
+    </main>
+
+    <script src="https://unpkg.com/html5-qrcode@2.3.8"></script>
+
+    <script>
+
+        let camera;
+
+        async function ativarCamera() {
+
+            const botao = document.getElementById("btnCamera");
+            const mensagem = document.getElementById("mensagem");
+
+            botao.disabled = true;
+            mensagem.textContent = "Verificando câmeras...";
+
+            try {
+
+                if (!window.isSecureContext) {
+                    throw new Error("A página precisa estar em HTTPS.");
+                }
+
+                if (typeof Html5Qrcode === "undefined") {
+                    throw new Error("Biblioteca QR Code não carregada.");
+                }
+
+                // Localiza as câmeras disponíveis
+                const cameras = await Html5Qrcode.getCameras();
+
+                if (!cameras || cameras.length === 0) {
+                    throw new Error("Nenhuma câmera encontrada.");
+                }
+
+                // Prioriza a câmera traseira
+                const cameraSelecionada =
+                    cameras.find(c =>
+                        /back|traseira|environment/i.test(c.label)
+                    ) || cameras[cameras.length - 1];
+
+                mensagem.textContent = "Iniciando câmera...";
+
+                camera = new Html5Qrcode("reader");
+
+                await camera.start(
+
+                    cameraSelecionada.id,
+
+                    {
+                        fps: 10,
+                        qrbox: {
+                            width: 250,
+                            height: 250
+                        }
+                    },
+
+                    (token) => {
+
+                        camera.stop().then(() => {
+                            validarToken(token);
+                        });
+
+                    },
+
+                    () => {}
+
+                );
+
+                mensagem.textContent = "Câmera ativa. Aponte para o QR Code.";
+
+            } catch (error) {
+
+                mensagem.textContent = "Erro: " + error.message;
+
+                console.error("Erro da câmera:", error);
+
+                botao.disabled = false;
+
+            }
+
+        }
+
+
+        function validarToken(token) {
+
+            const data = new Date().toLocaleString("pt-BR");
+
+            fetch("/api/porteiro/validar", {
+
+                method: "POST",
+
+                headers: {
+                    "Content-Type": "application/json"
+                },
+
+                body: JSON.stringify({
+                    token: token,
+                    data: data
+                })
+
+            })
+
+            .then(res => {
+
+                return res.json().then(dados => {
+
+                    if (!res.ok) {
+                        throw new Error(dados.erro);
+                    }
+
+                    return dados;
+
+                });
+
+            })
+
+            .then(dados => {
+
+                const autorizacao = dados.autorizacao;
+
+                document.getElementById("mensagem").textContent = "";
+
+                document.getElementById("aluno").textContent = autorizacao.aluno;
+                document.getElementById("curso").textContent = autorizacao.curso;
+                document.getElementById("instrutor").textContent = autorizacao.instrutor;
+                document.getElementById("motivo").textContent = autorizacao.motivo;
+                document.getElementById("data").textContent = autorizacao.data;
+
+                document.getElementById("resultado").hidden = false;
+
+            })
+
+            .catch(error => {
+
+                document.getElementById("mensagem").textContent = error.message;
+
+                document.getElementById("btnCamera").disabled = false;
+
+            });
+
+        }
+
+    </script>
+
+</body>
+</html>

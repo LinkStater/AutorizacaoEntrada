@@ -1,0 +1,110 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Autorização de entrada</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+    <header>
+        <img src="logo_senai.png" alt="SENAI">
+    </header>
+
+    <main>
+
+        <h1>Autorização de entrada</h1>
+        <p>Preencha os dados para solicitar sua entrada.</p>
+
+        <label>Aluno/Aprendiz</label>
+        <input id="aluno">
+
+        <label>Curso</label>
+        <input id="curso">
+
+        <label>Instrutor</label>
+        <input id="instrutor">
+
+        <label>Motivo do atraso</label>
+        <textarea id="motivo"></textarea>
+
+        <button onclick="gerarQRCode()">
+            Gerar QR Code
+        </button>
+
+        <p id="erro" hidden></p>
+
+        <section id="telaQr" hidden>
+            <h2>Apresente ao porteiro</h2>
+            <div id="qrcode"></div>
+            <p>Tempo restante: <strong id="tempo">05:00</strong></p>
+            <p>Aguardando autorização...</p>
+        </section>
+
+        <section id="telaOk" hidden>
+            <h2>✔ Autorização aceita!</h2>
+            <p>Sua entrada foi autorizada.</p>
+        </section>
+
+    </main>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+    <script>
+        function gerarQRCode() {
+
+            const dados = {
+                aluno: document.getElementById("aluno").value,
+                curso: document.getElementById("curso").value,
+                instrutor: document.getElementById("instrutor").value,
+                motivo: document.getElementById("motivo").value
+            };
+
+            document.getElementById("erro").hidden = true;
+
+            fetch("/api/autorizacoes", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify(dados)
+            })
+            .then(res => {
+                if (!res.ok) {
+                    throw new Error("Erro ao enviar solicitação.");
+                }
+
+                return res.json();
+            })
+            .then(data => {
+
+                if (!data.token) {
+                    throw new Error("Token não recebido pela API.");
+                }
+
+                document.getElementById("qrcode").innerHTML = "";
+                document.getElementById("telaQr").hidden = false;
+
+                new QRCode(document.getElementById("qrcode"), {
+                    text: data.token,
+                    width: 220,
+                    height: 220
+                });
+
+            })
+            .catch(error => {
+
+                const mensagem = document.getElementById("erro");
+
+                mensagem.textContent = error.message;
+                mensagem.hidden = false;
+
+            });
+        }
+    </script>
+
+</body>
+</html>
